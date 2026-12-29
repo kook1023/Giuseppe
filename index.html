@@ -108,7 +108,7 @@ const ARMS=[ // id, name, joke, price, how much it scares people, damage
 const AMMO_COST=()=>Math.max(5e11,income()*240);
 /* ============ STATE + SAVE ============ */
 const KEY='giuseppe-save-1';
-const fresh=()=>({cash:0,run:0,life:0,stock:8,q:0,n:BIZ.map(()=>0),g:Object.fromEntries(Object.keys(GEAR).map(k=>[k,0])),resp:0,won:0,step:0,t:Date.now(),sold:0,busts:0,copsales:0,music:1,comfort:1,snap:1,sharp:1,w:-1,arms:0,ammo:0,car:0,cars:0,cur:0,tune:{engine:0,tyres:0,nitro:0,armour:0},sk:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),cred:0,jobs:0,robs:0,throws:0,scams:0,stolen:0,pords:0});
+const fresh=()=>({cash:0,run:0,life:0,stock:8,q:0,n:BIZ.map(()=>0),g:Object.fromEntries(Object.keys(GEAR).map(k=>[k,0])),resp:0,won:0,step:0,t:Date.now(),sold:0,busts:0,copsales:0,music:1,comfort:1,smooth:1,sharp:1,w:-1,arms:0,ammo:0,car:0,cars:0,cur:0,tune:{engine:0,tyres:0,nitro:0,armour:0},sk:Object.fromEntries(Object.keys(SKILL).map(k=>[k,0])),cred:0,jobs:0,robs:0,throws:0,scams:0,stolen:0,pords:0});
 let S=fresh();
 function adopt(o){if(!o||typeof o.cash!=='number'||!Array.isArray(o.n))return false;const f=fresh();S={...f,...o,g:{...f.g,...o.g},sk:{...f.sk,...o.sk},tune:{...f.tune,...o.tune},n:f.n.map((_,i)=>o.n[i]|0)};if(o.car&&!o.cars){S.cars=16;S.cur=4}return true}
 try{adopt(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
@@ -145,10 +145,14 @@ function tone(f,t=.12,type='sine',v=.2,at=0,to){if(!AC)return;const o=AC.createO
 const snd={cash(){tone(988,.09,'square',.08);tone(1319,.3,'square',.08,.08)},no(){tone(220,.2,'sawtooth',.08,0,140)},buy(){tone(523,.1,'triangle',.25);tone(784,.2,'triangle',.25,.09)},
  dial(){[941,1336,770].forEach((f,i)=>tone(f,.12,'sine',.14,i*.18))},star(){tone(180,.5,'sawtooth',.2,0,520)},safe(){[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.2,i*.1))},
  bust(){tone(400,1.1,'sawtooth',.25,0,60)},lid(){tone(120,.18,'square',.25,0,50)},click(){tone(1200,.04,'square',.05)},step(){tone(rnd(70,95),.06,'triangle',.12)}};
-// Little tarantella: 6/8 plucks over four chords
-const CH=[[57,60,64],[52,56,59],[57,60,64],[53,57,60],[50,53,57],[57,60,64],[52,56,59],[57,60,64]];let beat=0,beatT=0;
-function music(dt){if(!AC||!S.music)return;beatT-=dt;if(beatT>0)return;beatT+=.19;if(beatT<0)beatT=0;const c=CH[(beat/12|0)%8],k=beat%6,hz=m=>440*2**((m-69)/12);if(k===0)tone(hz(c[0]-12),.35,'triangle',.09);if(k===0||k===3||R()<.55)tone(hz(c[k%3]+12+(R()<.2?12:0)),.22,'triangle',.05);beat++}
-
+/* ============ MUSIC: swap a file with the same name to change a song ============ */
+const SONGS={main:'music-main.mp3',club:'music-club.mp3',pharm:'music-pharmacy.mp3',chase:'music-chase.mp3'};
+const MUS={};let musOn='',musWait=0;
+function loadMusic(){// one after the other, main theme first, while you already play
+ if(MUS.started)return;MUS.started=1;(async()=>{for(const k in SONGS)try{const r=await fetch(SONGS[k]);if(!r.ok)throw Error(SONGS[k]);const a=new Audio(URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'audio/mpeg'})));a.loop=true;a.volume=0;a.left=-1e9;MUS[k]=a}catch(e){console.warn('No music file: '+SONGS[k])}})()}
+const wantSong=()=>{if(!playing||!S.music||document.hidden)return'';if(inside?.t==='club'&&!people.some(p=>p.room&&p.st==='chase'))return'club';if(W.stars)return'chase';if(!inside)return'main';return inside.t==='pharm'?'pharm':'club'};// rooms without a song of their own use the club song
+function music(dt){const w=wantSong(),top=S.music===2?.22:.6;musWait-=dt;for(const k in SONGS){const a=MUS[k];if(!a)continue;const on=k===w,t=on?top:0,v=a.volume,sp=dt*(on?.7:.55);a.volume=clamp(v+clamp(t-v,-sp,sp),0,1);
+  if(on){if(a.paused&&musWait<0){musWait=.5;if(k==='chase'&&Date.now()-a.left>15e3)a.currentTime=0;a.play().catch(()=>{})}}else if(!a.paused&&a.volume<=.001){a.pause();a.left=Date.now()}}musOn=w}
 
 
 /* ============ ASSETS: people (Microsoft Rocketbox, MIT), cars (Rgsdev, CC0), props (Poly Haven, CC0), textures (ambientCG, CC0) ============ */
@@ -904,7 +908,7 @@ function drawTab(){hits=[];tab.key='';tab.paint('x'+R(),x=>{rr(x,0,0,1024,1480,4
  if(page===6){const g=respGain();rr(x,36,326,952,250,24,'#f7e2bb');txt(x,'Retire the Don',60,370,44,'#2b1512','left',FONT);txt(x,`Start over with ${S.resp+g} Respect: +5% income each, forever.`,60,424,31,'#6a4a3a','left',BODY,'500',900);txt(x,'You keep gear, skills, weapons and cars. Cash, recipe and businesses reset.',60,464,31,'#6a4a3a','left',BODY,'500',900);btn(60,490,900,72,g<5?`Needs +5 Respect (now +${g})`:sure==='r'?`Sure? Press again for +${g} Respect`:`Retire for +${g} Respect`,g>=5,()=>{if(sure!=='r'){sure='r';return}sure='';S.resp+=g;S.cash=0;S.run=0;S.q=0;S.n.fill(0);S.stock=cap();jarMat.color.set(TCOL[0]);jarMat.emissive.set(TCOL[0]);snd.safe();toast(`A new Don rises. +${S.resp*5}% on everything`,5);save()},'#c8321f');
   rr(x,36,592,952,150,24,'#2b1512');const G=GOALS[S.won];txt(x,G?G[2]:'Everything is Giuseppe now',60,634,42,'#ffd35a','left',FONT);if(G)btn(60,664,900,64,fmt(G[0]),S.cash>=G[0],()=>{S.cash-=G[0];S.won++;snd.safe();toast(`You bought ${G[1]}! ${S.won<4?'Now for something bigger':'There is nothing left to buy. Congratulations, Don'}`,8,'#ffd35a');save()});else txt(x,'The golden jar stands on the plaza. Keep going if you like.',60,694,32,'#fff1d6','left',BODY,'500',900);
   txt(x,'How to spot a crooked cop',60,792,42,'#2b1512','left',FONT);TELLS.forEach((t,i)=>txt(x,'•  '+t,60+(i%2)*480,846+(i>>1)*44,34,'#4a2c22','left',BODY,'500',460));txt(x,'Silver watches mean nothing.',60,980,31,'#6a4a3a','left',BODY,'500');
-  [['music','Music'],['comfort','Tunnel'],['snap','Snap turn'],['sharp','Sharp']].forEach(([k,n],i)=>btn(36+i*240,1020,232,80,`${n}: ${S[k]?'on':'off'}`,true,()=>{S[k]=S[k]?0:1;if(k==='sharp')toast('Leave VR and enter again to apply. Off runs smoother',4);save()},'#29415e'));
+  [['music','Music'],['comfort','Tunnel'],['smooth','Smooth turn'],['sharp','Sharp']].forEach(([k,n],i)=>btn(36+i*240,1020,232,80,k==='music'?`Music: ${['off','loud','quiet'][S.music]}`:`${n}: ${S[k]?'on':'off'}`,true,()=>{S[k]=k==='music'?(S.music+1)%3:S[k]?0:1;if(k==='sharp')toast('Leave VR and enter again to apply. Off runs smoother',4);save()},'#29415e'));
   [`Sold ${S.sold.toLocaleString('en')}   Scams ${S.scams}   Pord runs ${S.pords}   Jobs ${S.jobs}`,`Busted ${S.busts}   Cop deals ${S.copsales}   Cars taken ${S.stolen}   Safes ${S.robs}`,`Lifetime earnings ${fmt(S.life)}   Respect ${S.resp}`].forEach((s,i)=>txt(x,s,60,1160+i*50,34,'#4a2c22','left',BODY,'700',900));txt(x,'The game saves by itself. People: Microsoft Rocketbox. Cars: Rgsdev.',60,1326,29,'#6a4a3a','left',BODY,'500',900);txt(x,'Props: Poly Haven. Textures: ambientCG.',60,1366,29,'#6a4a3a','left',BODY,'500',900)}
  })}
 function toggleTab(){tab.visible=!tab.visible;if(tab.visible){drawTab();document.exitPointerLock?.()}holdArm();snd.click()}
@@ -931,12 +935,13 @@ function holdArm(){armG.clear();const a=armed();if(!a||!A.pg)return;const m=new 
 const byHand=h=>ctrl.find(c=>c.src&&c.hand===h);
 function buzz(h,a,ms){const c=ctrl.find(c=>c.src&&(c.hand==='right')===!!h);try{c?.src.gamepad?.hapticActuators?.[0]?.pulse(a,ms)}catch(e){}}
 const prev={};const edge=(k,v)=>{const p=prev[k];prev[k]=v;return v&&!p};
-let turnReady=true,nearFace=false;
+let turnV=0,sYaw=0,sPitch=0,turnReady=true,nearFace=false;
 const inp={x:0,y:0,gas:0,run:false,o:new V3(),d:new V3(0,0,-1),press:false,down:false,scam:false,atk:false,act:false,ao:new V3(),ad:new V3(0,0,-1)};
 function vrInput(dt){inp.x=inp.y=inp.gas=0;inp.run=inp.press=inp.down=inp.scam=inp.atk=inp.act=inp.nitro=inp.lt=inp.rel=false;for(const c of ctrl)if(c.src&&c.aim){v0.setFromMatrixPosition(c.grip.matrixWorld);c.worldToLocal(v0);c.aim.position.copy(v0)}const L=byHand('left'),Rr=byHand('right');
  const gp=c=>c?.src.gamepad,b=(g,i)=>!!g?.buttons[i]?.pressed,val=(g,i)=>g?.buttons[i]?.value||0;const l=gp(L),r=gp(Rr);
  if(l){inp.x=l.axes[2]||0;inp.y=l.axes[3]||0;inp.run=b(l,1)||b(l,3);if(edge('x',b(l,4)||b(l,5)))toggleTab();inp.lt=b(l,0);inp.atk=edge('lt',inp.lt);inp.rel=edge('ltr',!inp.lt);inp.ao.setFromMatrixPosition(L.matrixWorld);inp.ad.set(0,0,-1).transformDirection(L.matrixWorld)}
- if(r){const tx=r.axes[2]||0;if(!D.car){if(S.snap){if(Math.abs(tx)>.65&&turnReady){turn(-Math.sign(tx)*Math.PI/6);turnReady=false}if(Math.abs(tx)<.3)turnReady=true}else if(Math.abs(tx)>.15)turn(-tx*dt*2.2)}if(edge('b',b(r,5)))toggleTab();inp.down=b(r,0);inp.press=edge('t',inp.down);inp.act=edge('a',b(r,4));inp.scam=edge('g',b(r,1));inp.nitro=b(r,1);
+ if(r){const tx=r.axes[2]||0;if(!D.car){if(!S.smooth){turnV=0;if(Math.abs(tx)>.65&&turnReady){turn(-Math.sign(tx)*Math.PI/6);turnReady=false}if(Math.abs(tx)<.3)turnReady=true}else{// eases in and out, and turns faster the further you push
+  const q=Math.max(0,Math.abs(tx)-.12)/.88,want=-Math.sign(tx)*q*(.45+.55*q)*2.5;turnV+=(want-turnV)*(1-Math.exp(-dt*(want?9:14)));if(Math.abs(turnV)>.004)turn(turnV*dt);else turnV=0}}else turnV=0;if(edge('b',b(r,5)))toggleTab();inp.down=b(r,0);inp.press=edge('t',inp.down);inp.act=edge('a',b(r,4));inp.scam=edge('g',b(r,1));inp.nitro=b(r,1);
   v0.setFromMatrixPosition(Rr.grip.matrixWorld);v1.copy(head).addScaledVector(look,.09);v1.y-=.07;nearFace=v0.distanceTo(v1)<.21&&S.stock>0&&!D.car}
  if(D.car){inp.gas=val(r,0)-val(l,0);if(Math.abs(inp.gas)<.05)inp.gas=Math.abs(inp.y)>.35?-inp.y:0;if(tab.visible)inp.gas=0}
  const c=Rr||L;if(c){inp.o.setFromMatrixPosition(c.matrixWorld);inp.d.set(0,0,-1).transformDirection(c.matrixWorld)}}
@@ -953,9 +958,9 @@ addEventListener('pointermove',e=>{if(!playing||xr)return;if(e.pointerType==='mo
  if(mv?.id===e.pointerId){mv.dx=clamp((e.clientX-mv.x)/60,-1,1);mv.dy=clamp((e.clientY-mv.y)/60,-1,1)}if(lk?.id===e.pointerId){const a=e.clientX-lk.x,b=e.clientY-lk.y;lk.m+=Math.abs(a)+Math.abs(b);if(!flatDown){yaw-=a*.006;pitch=clamp(pitch-b*.005,-1.4,1.4)}lk.x=e.clientX;lk.y=e.clientY}});
 const up=e=>{if(e.pointerType==='mouse'){flatDown=false;return}if(mv?.id===e.pointerId){if(Math.abs(mv.dx)+Math.abs(mv.dy)<.15&&clock-mv.t<.3){setPtr(e);flatPress=true}mv=null}if(lk?.id===e.pointerId){if(lk.m<12&&clock-lk.t<.35){setPtr(e);flatPress=true}lk=null;flatDown=false}};addEventListener('pointerup',up);addEventListener('pointercancel',up);
 $('bTab').onclick=toggleTab;$('bRun').onclick=()=>{runBtn=!runBtn;$('bRun').textContent=runBtn?'Sprinting':'Sprint'};$('bAct').onclick=()=>qAct=true;$('bScam').onclick=()=>qScam=true;$('bAtk').onclick=()=>qAtk=true;$('bThr').onclick=()=>qThr=true;
-function flatInput(){inp.x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+(mv?mv.dx:0);inp.y=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+(mv?mv.dy:0);inp.gas=tab.visible?0:clamp(-inp.y,-1,1);inp.run=!!keys.ShiftLeft||runBtn;inp.act=qAct;inp.scam=qScam;inp.atk=qAtk;inp.thr=qThr;inp.nitro=inp.run;qAct=qScam=qAtk=qThr=false;
+function flatInput(dt){inp.x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+(mv?mv.dx:0);inp.y=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+(mv?mv.dy:0);inp.gas=tab.visible?0:clamp(-inp.y,-1,1);inp.run=!!keys.ShiftLeft||runBtn;inp.act=qAct;inp.scam=qScam;inp.atk=qAtk;inp.thr=qThr;inp.nitro=inp.run;qAct=qScam=qAtk=qThr=false;
  if(lk&&lk.m<12&&clock-lk.t>.35&&!flatDown&&!tab.visible){ptr.x=lk.x/innerWidth*2-1;ptr.y=1-lk.y/innerHeight*2;flatDown=flatPress=true}
- const dz=Math.min(1,dizzy/10);camera.rotation.set(pitch+Math.sin(clock*1.3)*.03*dz,yaw+Math.sin(clock*.9)*.05*dz,Math.sin(clock*1.7)*.13*dz);camera.position.set(0,1.65,0);camera.updateMatrixWorld(true);ray.setFromCamera(locked()?{x:0,y:0}:tab.visible||flatPress||flatDown?ptr:{x:0,y:0},camera);inp.o.copy(ray.ray.origin);inp.d.copy(ray.ray.direction);inp.ao.copy(inp.o);camera.getWorldDirection(inp.ad);inp.down=flatDown;inp.press=flatPress;flatPress=false}
+ const dz=Math.min(1,dizzy/10),sk=1-Math.exp(-dt*20);if(Math.abs(yaw-sYaw)>1.2)sYaw=yaw;sYaw+=(yaw-sYaw)*sk;sPitch+=(pitch-sPitch)*sk;camera.rotation.set(sPitch+Math.sin(clock*1.3)*.03*dz,sYaw+Math.sin(clock*.9)*.05*dz,Math.sin(clock*1.7)*.13*dz);camera.position.set(0,1.65,0);camera.updateMatrixWorld(true);ray.setFromCamera(locked()?{x:0,y:0}:tab.visible||flatPress||flatDown?ptr:{x:0,y:0},camera);inp.o.copy(ray.ray.origin);inp.d.copy(ray.ray.direction);inp.ao.copy(inp.o);camera.getWorldDirection(inp.ad);inp.down=flatDown;inp.press=flatPress;flatPress=false}
 
 
 /* ============ MAIN LOOP ============ */
@@ -968,7 +973,7 @@ const redM=new THREE.MeshBasicMaterial({color:0xff2a14,transparent:true,opacity:
 const redPord=pord.clone();redPord.scale.setScalar(4);redPord.visible=false;scene.add(redPord);
 const carPin=new THREE.Mesh(new THREE.ConeGeometry(.35,.8,4).rotateX(Math.PI),new THREE.MeshBasicMaterial({color:0x3f8cff,fog:false,toneMapped:false}));carPin.visible=false;scene.add(carPin);
 const GUIDE=()=>[xr?'Aim at the homeless person in front of you and pull the trigger to sell':'Walk up to the homeless person in front of you and tap or click them',xr?'Press X for your tablet and improve the recipe':'Open your tablet and improve the recipe','Bag empty? Follow a green beam to a van and refill','Earn $60, then hire a Street Crew under Empire','Passers-by pay more, but some call the cops. Try one','If you get stars, break line of sight and hide in an alley dumpster','Some cops are crooked and pay best. Check watch, socks, shoes and badge',S.jobs?'':'Look under Jobs on your tablet. Gangs pay well' ][S.step]||'';
-let moveAmt=0,footT=0,saveT=0,lastReal=Date.now(),hotT=0,starT=0;
+let velX=0,velZ=0,moveAmt=0,footT=0,saveT=0,lastReal=Date.now(),hotT=0,starT=0;
 function updateHud(){const on=playing&&!tab.visible;hud.visible=on;if(!on)return;const guide=nearFace&&toastT<=0?'Press A to use Giuseppe':toastT>0?toastS:D.car?(xr?'':(S.stolen+S.pords<4?TOUCH?'Drag the left side to drive and steer':'W/S drive, A/D steer, F to get out':'')):GUIDE(),ev=W.stars&&W.unseen>0,left=Math.ceil(LAW()-W.unseen),blink=ev&&(clock*3|0)%2,jb=del?.t==='go'?`Pord to ${del.to}: ${Math.round(Math.hypot(del.x-wp.x,del.z-wp.z))} m, ${Math.max(0,Math.ceil(del.left))} s`:job?`${job.k==='fetch'?(job.c?'Deliver the Pord':'Collect the Pord'):job.t}${job.n>1&&job.k!=='fetch'?` ${Math.floor(job.c)}/${job.n}`:''}${job.x!=null?`: ${Math.round(Math.hypot(job.x-wp.x,job.z-wp.z))} m`:''}, ${Math.max(0,Math.ceil(job.left))} s`:'',st=stam<.98||boost>0?Math.round(stam*20):-1;
  const key=[guide,toastT>0?toastC:'',W.stars,blink,ev?left:'',W.arrest>0?(W.arrest*10|0):'',xr?'':fmt(S.cash)+S.stock+'/'+cap()+fmt(income()),W.seen,jb,st,D.car?Math.abs(D.v)*3.6|0:'',boost>0].join('|');
  hud.paint(key,x=>{if(W.stars){for(let i=0;i<5;i++)star(x,372+i*70,40,32,i<W.stars?(blink?'#fff1d6':'#ffb81f'):'#2b151266');txt(x,ev?`Safe in ${left}`:'They can see you!',512,98,36,ev?'#fff1d6':'#ff7a5a','center',FONT)}
@@ -989,17 +994,19 @@ function frame(now){let dt=Math.min(.05,(now-(frame.l??now))/1000);frame.l=now;c
  if((saveT+=dt)>5){saveT=0;if(playing)save()}
  xr=renderer.xr.isPresenting;
  if(!playing){const a=clock*.05+.6;rig.position.set(0,0,0);rig.rotation.set(0,0,0);camera.position.set(Math.cos(a)*30,9+Math.sin(clock*.2)*2,Math.sin(a)*30);camera.lookAt(0,innerWidth<innerHeight?-1:4,0);camera.updateMatrixWorld();head.set(0,1.6,0)}
- else{xr?vrInput(dt):flatInput();
+ else{xr?vrInput(dt):flatInput(dt);
   head.setFromMatrixPosition(camera.matrixWorld);camera.getWorldDirection(look);if(inside){wp.x=inside.d.x;wp.z=inside.d.z}else{wp.x=head.x;wp.z=head.z}
   if(W.busted>0)W.busted=Math.max(0,W.busted-dt);if(boost>0){boost-=dt;stam=1}if(dizzy>0)dizzy-=dt;if(swing>0)swing-=dt;
   // walking or driving
   const mag=Math.min(1,Math.hypot(inp.x,inp.y));let moved=0;
-  if(D.car){if(!W.busted)drive(dt);if(inp.act)exitCar();head.setFromMatrixPosition(camera.matrixWorld);moved=xr?Math.min(.7,Math.abs(D.v)*.05+Math.abs(D.st)*.4):0}
-  else{if(A.eng)A.eng.g.gain.value=0;
-   if(mag>.15&&!hidden&&!W.busted&&!(tab.visible&&!xr)){const f=Math.atan2(look.x,look.z)+Math.sin(clock*1.1)*.5*Math.min(1,dizzy/12),run=inp.run&&stam>0,sp=(run?5.2:3)*(1+.05*S.g.shoes)*(boost>0?1.5:1)*mag;stam=clamp(stam-(run?dt/(6*(1+.2*S.sk.lungs)):-dt/8),0,1);if(run&&stam<=0)runBtn=false;const a=f+Math.atan2(-inp.x,-inp.y);rig.position.x+=Math.sin(a)*sp*dt;rig.position.z+=Math.cos(a)*sp*dt;moved=1;if((footT-=dt*sp)<0){footT=1.5;snd.step()}}else stam=clamp(stam+dt/5,0,1);
+  if(D.car){if(!W.busted)drive(dt);if(inp.act)exitCar();head.setFromMatrixPosition(camera.matrixWorld);velX=velZ=0;moved=xr?Math.min(.7,Math.abs(D.v)*.05+Math.abs(D.st)*.4):0}
+  else{if(A.eng)A.eng.g.gain.value=0;let wx=0,wz=0;
+   if(mag>.15&&!hidden&&!W.busted&&!(tab.visible&&!xr)){const f=Math.atan2(look.x,look.z)+Math.sin(clock*1.1)*.5*Math.min(1,dizzy/12),run=inp.run&&stam>0,sp=(run?5.2:3)*(1+.05*S.g.shoes)*(boost>0?1.5:1)*mag;stam=clamp(stam-(run?dt/(6*(1+.2*S.sk.lungs)):-dt/8),0,1);if(run&&stam<=0)runBtn=false;const a=f+Math.atan2(-inp.x,-inp.y);wx=Math.sin(a)*sp;wz=Math.cos(a)*sp;moved=1;if((footT-=dt*sp)<0){footT=1.5;snd.step()}}else stam=clamp(stam+dt/5,0,1);
+   // speed builds up and fades out instead of jumping
+   if(hidden||W.busted)velX=velZ=0;else{const k=1-Math.exp(-dt*(wx||wz?8:11));velX+=(wx-velX)*k;velZ+=(wz-velZ)*k;if(Math.abs(velX)+Math.abs(velZ)>.01){rig.position.x+=velX*dt;rig.position.z+=velZ*dt}}
    if(!hidden){rig.updateMatrixWorld(true);head.setFromMatrixPosition(camera.matrixWorld);v0.copy(head);pushOut(v0,.28);rig.position.x+=v0.x-head.x;rig.position.z+=v0.z-head.z;rig.position.y+=(ground(v0.x,v0.z)-rig.position.y)*Math.min(1,dt*12);head.x=v0.x;head.z=v0.z}
    if(inp.act){if(hidden)unhide();else if(!xr||nearFace)useJar()}}
-  moveAmt+=(moved-moveAmt)*Math.min(1,dt*8);const dzz=xr?Math.min(1,dizzy/8)*(.45+.25*Math.sin(clock*3)):0,vg=Math.max(xr&&S.comfort?moveAmt*.85:0,dzz);vig.visible=vg>.04;vig.material.opacity=vg;vig.material.color.setHSL((clock*.13)%1,.7,dzz>.05?.28:0);
+  moveAmt+=(moved-moveAmt)*Math.min(1,dt*8);const dzz=xr?Math.min(1,dizzy/8)*(.45+.25*Math.sin(clock*3)):0,vg=Math.max(xr&&S.comfort?Math.max(moveAmt*.85,Math.min(.8,Math.abs(turnV)*.6)):0,dzz);vig.visible=vg>.04;vig.material.opacity=vg;vig.material.color.setHSL((clock*.13)%1,.7,dzz>.05?.28:0);
   // wanted level
   if(W.stars){W.seen=people.some(p=>p.st==='chase'&&p.see)||veh.some(c=>c.cop&&!c.off&&c.see);if(W.seen)W.unseen=0;else W.unseen+=dt*(hidden&&!W.known||inside&&(inside.t==='club'||!W.known)?2:1);W.arrest=clamp(W.arrest+(W.hit?dt/(D.car?1.6*(1+(D.car.own?.2*S.tune.armour:0)):.9):-dt*.8),0,1);if(W.hit)buzz(1,.5,40);if(D.car&&!D.car.own&&W.seen&&(starT+=dt)>16&&W.stars<5){starT=0;raise(1,'Car chase! The cops call for backup')}if(W.arrest>=1)bust();else if(W.unseen>LAW()){calm();snd.safe();toast('You are safe. Back to business',3,'#b8f0c8');if(S.step<=6)S.step=6}}
   else if(D.car&&!D.car.own&&(hotT-=dt)<0){hotT=1;if(clock>W.hot-17&&(people.some(p=>p.kind==='cop'&&p.active&&p.st!=='down'&&!p.corrupt&&Math.hypot(p.x-head.x,p.z-head.z)<26&&los(p.x,p.z,head.x,head.z))||veh.some(c=>c.cop&&!c.off&&Math.hypot(c.x-head.x,c.z-head.z)<32&&los(c.x,c.z,head.x,head.z)))&&R()<.7)raise(2,'A cop spotted the stolen car!')}W.hit=false;
@@ -1015,7 +1022,7 @@ function frame(now){let dt=Math.min(.05,(now-(frame.l??now))/1000);frame.l=now;c
   else{if(tab.parent!==camera)camera.add(tab);hud.vr=0;layoutFlat()}
   if(flash>0){flash-=dt;flashM.visible=true;if(flashM.parent!==armG)armG.add(flashM);flashM.position.set(0,.03,-.2);flashM.rotation.z=R()*6;flashM.scale.setScalar(.7+R())}else flashM.visible=false;
   if(tab.visible&&(tabT-=dt)<0){tabT=page===3?.25:.6;drawTab()}
-  if(sirenG){let near=60;for(const p of people)if(p.st==='chase')near=Math.min(near,Math.hypot(p.x-head.x,p.z-head.z));for(const c of veh)if(c.cop&&!c.off)near=Math.min(near,Math.hypot(c.x-head.x,c.z-head.z));sirenG.gain.value=W.stars?clamp(.09*(1-near/70),.015,.09)*(hidden?.4:1):0;sirenO.frequency.value=560+Math.sin(clock*4.2)*190}
+  if(sirenG){let near=60;for(const p of people)if(p.st==='chase')near=Math.min(near,Math.hypot(p.x-head.x,p.z-head.z));for(const c of veh)if(c.cop&&!c.off)near=Math.min(near,Math.hypot(c.x-head.x,c.z-head.z));sirenG.gain.value=W.stars?clamp(.05*(1-near/70),.006,.05)*(hidden?.4:1):0;sirenO.frequency.value=560+Math.sin(clock*4.2)*190}
   music(dt);toys(dt)}
  toastT-=dt;updateHud();
  // markers
@@ -1027,28 +1034,28 @@ function frame(now){let dt=Math.min(.05,(now-(frame.l??now))/1000);frame.l=now;c
  for(const p of people)think(p,dt);traffic(dt);drawPeople(dt);drawCars();
  for(const m of pops)if(m.t>0){m.t-=dt;m.position.y+=dt*.5;m.quaternion.copy(camera.getWorldQuaternion(q0));m.material.opacity=Math.min(1,m.t*2);if(m.t<=0)m.visible=false}
  for(const j of A.vj)j.rotation.y+=dt*1.2;beaconM.opacity=S.stock?.16:.4+.15*Math.sin(clock*5);A.wave.offset.set(clock*.01,clock*.006);
- empire(dt);if(!frame.dry){renderer.render(scene,camera);if(A.sh){A.sh=0;}}}
+ if(!playing)music(dt);empire(dt);if(!frame.dry){renderer.render(scene,camera);if(A.sh){A.sh=0;}}}
 
 /* ============ START ============ */
 function resize(){if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<innerHeight?78:70;camera.updateProjectionMatrix()}addEventListener('resize',resize);
-function begin(){playing=true;audio();document.body.classList.add('play');rig.position.set(0,CURB,12.6);rig.rotation.set(0,0,0);camera.rotation.set(0,0,0);camera.position.set(0,1.65,0);yaw=Math.PI;pitch=0;holdArm();
+function begin(){playing=true;audio();loadMusic();velX=velZ=0;sYaw=Math.PI;sPitch=0;document.body.classList.add('play');rig.position.set(0,CURB,12.6);rig.rotation.set(0,0,0);camera.rotation.set(0,0,0);camera.position.set(0,1.65,0);yaw=Math.PI;pitch=0;holdArm();
  const h=people.find(p=>p.kind==='home');h.guide=1;h.active=true;h.st='sit';h.x=-.9;h.z=15.7;h.dir=Math.PI-.3;h.cd=0;for(const t of loose)strew(t);// a friendly first customer
  toast(awayMsg||(S.sold?'Welcome back, boss':'Welcome to the city. You have 8 jars of Giuseppe'),awayMsg?6:3);awayMsg='';jarMat.color.set(TCOL[tier()]);jarMat.emissive.set(TCOL[tier()])}
 $('flat').onclick=()=>{begin();document.body.classList.add('flat');if(matchMedia('(pointer:fine)').matches)lock()};
 $('vr').onclick=async()=>{try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setFramebufferScaleFactor(S.sharp?1:.78);await renderer.xr.setSession(s);renderer.xr.setFoveation(1);begin();rig.rotation.y=Math.PI;try{const r=s.supportedFrameRates;if(r&&[...r].includes(72))await s.updateTargetFrameRate(72)}catch(e){}
-  s.addEventListener('end',()=>{save();if(inside)leaveRoom(true);if(D.car)exitCar(true);playing=false;if(hidden){hidden=null;hideBox.visible=false}tab.visible=false;label.visible=ring.visible=hud.visible=vig.visible=false;document.body.classList.remove('play','flat');resize()})}catch(e){say('VR could not start here. Open this page in the headset\u2019s own browser. ('+e.message+')')}};
+  s.addEventListener('visibilitychange',()=>{if(s.visibilityState==='hidden')hush()});s.addEventListener('end',()=>{save();if(inside)leaveRoom(true);if(D.car)exitCar(true);playing=false;if(hidden){hidden=null;hideBox.visible=false}tab.visible=false;label.visible=ring.visible=hud.visible=vig.visible=false;document.body.classList.remove('play','flat');resize()})}catch(e){say('VR could not start here. Open this page in the headset\u2019s own browser. ('+e.message+')')}};
 $('code').value=btoa(JSON.stringify(S));$('code').closest('details').addEventListener('toggle',()=>$('code').value=btoa(JSON.stringify(S)));
 $('copy').onclick=async()=>{const t=$('code');try{await navigator.clipboard.writeText(t.value);$('copy').textContent='Copied'}catch(e){t.select()}};
 $('load').onclick=()=>{try{if(!adopt(JSON.parse(atob($('code').value.trim()))))throw 0;save();if(S.cars)spawnOwn();say('Save loaded: '+fmt(S.cash)+' in cash.')}catch(e){say('That code did not work. Paste the whole thing.')}};
 $('wipe').onclick=()=>{const b=$('wipe');if(b.dataset.s){S=fresh();save();b.dataset.s='';b.textContent='Start over';say('Fresh start. Good luck.')}else{b.dataset.s=1;b.textContent='Really? Press again'}};
-addEventListener('pagehide',()=>playing&&save());document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)save()});
+addEventListener('pagehide',()=>playing&&save());const hush=()=>{for(const k in SONGS)MUS[k]?.pause()};document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();if(playing)save()}});
 (async()=>{try{
  resize();await Promise.all([loadAssets(),Promise.race([document.fonts.load('40px "Bowlby One"').catch(()=>{}),new Promise(r=>setTimeout(r,1500))])]);
  $('stat').textContent='Waking everyone up';await tick(0);for(const n in A.meta.people){const m=A.meta.people[n];bakePeople(m);m.map=await A.tex(m.tex,{flip:false,rep:false,type:'image/webp'});await tick(1.2)}
  cast.push(...makeCast());makeHands();await buildWorld();buildGraphs();makeBeacons();land[2].position.y=roofAt(7,-39)+.8;land[5].position.set(-7.25,roofAt(-7,-39)+.8,-34);moreLand();{const g=new THREE.BoxGeometry(50.1,16,24.1),u=g.attributes.uv;for(let i=0;i<24;i++){const f=i>>2;u.setXY(i,f===2||f===3?0:u.getX(i)*Math.round((f<2?24:50)/11.5),f===2||f===3?0:u.getY(i)*1.25)}const c=new Float32Array(72).fill(1);g.setAttribute('color',new THREE.BufferAttribute(c,3));const n=g.attributes.position.count;for(let i=0;i<n;i++)u.setXY(i,u.getX(i),u.getY(i));g.setAttribute('aL',new THREE.BufferAttribute(new Uint8Array(n).fill(LY.fac2),1));const m=new THREE.Mesh(g,WM);m.position.y=8;land[3].add(m);const k=land[8].children[0];k.material=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.65,roughness:.28})}makePeople();makeCabin();makeCars();makeLoose();newOffers();await tick(9);
  let vr=false;try{vr=await navigator.xr?.isSessionSupported('immersive-vr')}catch(e){}
  $('load0').hidden=true;$('go').hidden=false;if(!vr){$('vr').style.display='none';say('Nobody knows what it is. Everybody wants one. For VR, open this same address in the headset\u2019s Browser app.')}
- if(location.hash==='#test')window.T={setPress:v=>{flatDown=!!v},ROOMS,VAR,blocks,rnodes,nodes,VANS,wp,loose,enterRoom,leaveRoom,startJob,splat,grabToy,throwToy,inp,JOB,CARS,population,carPopulation,route,rnear,get inside(){return inside},get job(){return job},get offers(){return offers},get safeP(){return safeP},setSub:v=>{sub=v;drawTab()},setZoom:v=>{zoom=v},sim(s){frame.dry=true;let t=frame.l;for(let i=0;i<s*20;i++)frame(t+=50);frame.dry=false;frame.l=t},step:(k,v)=>{keys[k]=v},S:()=>S,W,D,A,people,veh,head,rig,camera,sell,scam,steal,enterCar,exitCar,useJar,hide,unhide,raise,bust,teleport,valet,takeJob,attack,knock,vans,houses,VILL,toggleTab,drawTab,renderer,scene,cast,holdArm,deliveries,PERS,ARMS,scamRisk,setPage:p=>{page=p;drawTab()},view:(y,p=0)=>{yaw=y;pitch=p},get hidden(){return hidden},get del(){return del},set del(v){del=v},get boost(){return boost},get dizzy(){return dizzy},use,nearest,dress};
+ if(location.hash==='#test')window.T={MUS,song:()=>musOn,vel:()=>[velX,velZ],turnV:()=>turnV,setPress:v=>{flatDown=!!v},ROOMS,VAR,blocks,rnodes,nodes,VANS,wp,loose,enterRoom,leaveRoom,startJob,splat,grabToy,throwToy,inp,JOB,CARS,population,carPopulation,route,rnear,get inside(){return inside},get job(){return job},get offers(){return offers},get safeP(){return safeP},setSub:v=>{sub=v;drawTab()},setZoom:v=>{zoom=v},sim(s){frame.dry=true;let t=frame.l;for(let i=0;i<s*20;i++)frame(t+=50);frame.dry=false;frame.l=t},step:(k,v)=>{keys[k]=v},S:()=>S,W,D,A,people,veh,head,rig,camera,sell,scam,steal,enterCar,exitCar,useJar,hide,unhide,raise,bust,teleport,valet,takeJob,attack,knock,vans,houses,VILL,toggleTab,drawTab,renderer,scene,cast,holdArm,deliveries,PERS,ARMS,scamRisk,setPage:p=>{page=p;drawTab()},view:(y,p=0)=>{yaw=y;pitch=p},get hidden(){return hidden},get del(){return del},set del(v){del=v},get boost(){return boost},get dizzy(){return dizzy},use,nearest,dress};
  setInterval(()=>!W.stars&&fixCrooked(),5000);lastReal=Date.now();renderer.setAnimationLoop(frame)
 }catch(e){console.error(e);$('stat').textContent=e.message==='missing'||e.message==='bad file'||e instanceof TypeError?'The file assets.bin is missing. It must sit right next to index.html.':'Something broke while loading: '+e.message}})();
 
