@@ -663,7 +663,7 @@ vec3(.018,.018,.02);
 }`)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.62,.05,cG),.24,cP);if(vK>4.5&&vK<5.5)roughnessFactor=.28;if(vK>5.5&&vK<6.5)roughnessFactor=.92;')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=mix(cG*.45,.3,cP);if(vK>4.5&&vK<5.5)metalnessFactor=.9;')
-   .replace('#include <emissivemap_fragment>','{float nk=min(1.,mod(ambientLightColor.r,2.));totalEmissiveRadiance+=cx.rgb*cx.rgb*cL*(.12+nk*2.6);}if(vK>6.5&&vK<7.5)totalEmissiveRadiance+=vec3(5.,.1,.1)*step(0.,sin(sir*14.))*step(.01,sir);if(vK>7.5)totalEmissiveRadiance+=vec3(.1,.5,6.)*step(0.,-sin(sir*14.))*step(.01,sir);')};m.customProgramCacheKey=()=>'car'+(own?1:0)+(o.side||0);return m};
+   .replace('#include <emissivemap_fragment>','{float nk=min(1.,mod(ambientLightColor.r,2.));totalEmissiveRadiance+=cx.rgb*cx.rgb*cL*(.12+nk*2.6);}if(vK>6.5&&vK<7.5)totalEmissiveRadiance+=vec3(5.,.1,.1)*step(0.,sin(sir*14.))*step(.01,sir);if(vK>7.5&&vK<8.5)totalEmissiveRadiance+=vec3(.1,.5,6.)*step(0.,-sin(sir*14.))*step(.01,sir);')};m.customProgramCacheKey=()=>'car'+(own?1:0)+(o.side||0);return m};
 /* light from the headlights on the road, and a soft glow around lamps */
 const beamT=()=>canvasTex(64,128,(x,w,h)=>{const d=x.createImageData(w,h);for(let j=0;j<h;j++)for(let i=0;i<w;i++){const v=1-j/h,u=(i/w-.5)*2,wd=.28+v*.62,f=Math.max(0,1-Math.pow(Math.abs(u)/wd,2.2))*Math.pow(1-v,1.3)*Math.min(1,v*9),q=(j*w+i)*4;d.data[q]=255*f;d.data[q+1]=226*f;d.data[q+2]=176*f;d.data[q+3]=255}x.putImageData(d,0,0)});
 const ADD={transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false};let beams,halo,haloP=[];
@@ -680,7 +680,7 @@ function makeCars(){const mat=carMat();for(const t of['Sedan','Hatchback','SUV',
  for(let k=0;k<15;k++)startLane(add(['Sedan','Hatchback','SUV','Taxi','Pickup','Sports','Van','Sedan'][k%8],{}),roadNear(20,200));
  for(let k=0;k<3;k++)startLane(add('Truck',{gt:k+1,col:0x1d6b46}),roadNear(20,200));
  for(let k=0;k<6;k++)startLane(add('Police_Sedan',{cop:1,extra:k>=3,off:k>=3}),roadNear(60,220));
- for(let k=0;k<16;k++)add('Sedan',{st:'parked',pool:1,off:true});for(let k=0;k<4;k++)add('Van',{st:'fixed',col:0x1d8a55,off:true});carPopulation(9);if(S.cars)spawnOwn();makeGlow()}
+ for(let k=0;k<16;k++)add('Sedan',{st:'parked',pool:1,off:true});for(let k=0;k<4;k++)add('Van',{st:'fixed',shop:1,col:0x1d8a55,off:true});carPopulation(9);if(S.cars)spawnOwn();makeGlow()}
 const roadNear=(a,b)=>{for(let t=0;t<60;t++){const n=pick(rnodes),d=Math.hypot(n.x-wp.x,n.z-wp.z);if(d>a&&d<b)return n}const L=rnodes.filter(n=>{const d=Math.hypot(n.x-wp.x,n.z-wp.z);return d>a&&d<b});return L.length?pick(L):rnodes.filter(n=>n!==rnear(wp.x,wp.z)).sort((p,q)=>Math.hypot(p.x-wp.x,p.z-wp.z)-Math.hypot(q.x-wp.x,q.z-wp.z))[0]};
 /* Cars, parked cars and vans only exist around you. The rest of the world fills in as you arrive. */
 const gone=new Map();let cpT=0;const vans=[];
@@ -688,7 +688,7 @@ function carPopulation(dt){if((cpT-=dt)>0)return;cpT=.6;const D0=c=>Math.hypot(c
  for(const c of veh){if(c.st!=='traffic'||c.off&&c.cop&&c.extra)continue;const d=D0(c);if(d<290||c.mode)continue;const n=roadNear(120,270);c.type=c.cop||c.gt?c.type:pick(['Sedan','Hatchback','SUV','Taxi','Pickup','Sports','Van','Sedan']);c.col=c.gt?c.col:pick(PAINT);c.goal=null;c.v=6;c.stuck=0;startLane(c,n);const s=c.seg;if(!n.city||!c.to.city){const q=clamp(((wp.x-c.x)*s.x+(wp.z-c.z)*s.z)+(R()<.5?-1:1)*rnd(140,230),0,Math.hypot(s.e[0]-c.x,s.e[1]-c.z)-20);if(q>0){c.x+=s.x*q;c.z+=s.z*q}}}
  const L=[];for(const b of blocksNear(wp.x,wp.z,95))for(const p of b.park)if(!(gone.get(p)>clock))L.push(p);L.sort((a,b)=>D0(a)-D0(b));const want=L.slice(0,14),pool=veh.filter(c=>c.pool&&c!==D.car);for(const c of pool){if(c.slot&&want.includes(c.slot)&&!c.off)want.splice(want.indexOf(c.slot),1);else if(c.off||D0(c)>105){c.slot=null;c.off=true}}
  for(const p of want){const c=pool.find(c=>c.off);if(!c)break;c.off=false;c.slot=p;c.st='parked';c.x=p.x;c.z=p.z;c.a=p.a;c.v=0;c.type=['Hatchback','Sedan','SUV','Sports','Pickup','Muscle','Sedan'][p.k*7|0];c.col=PAINT[(p.k*97|0)%PAINT.length]}
- const V=VANS.slice().sort((a,b)=>D0(a)-D0(b)).slice(0,4),fx=veh.filter(c=>c.st==='fixed');vans.length=0;V.forEach((v,i)=>{const c=fx[i];vans.push(v);if(c.slot!==v){c.slot=v;c.x=v.x;c.z=v.z;c.a=-Math.PI/2}c.off=D0(v)>260;if(A.vj){A.vj[i].position.set(v.x,2.5,v.z)}})}
+ const V=VANS.slice().sort((a,b)=>D0(a)-D0(b)).slice(0,4),fx=veh.filter(c=>c.shop);vans.length=0;V.forEach((v,i)=>{const c=fx[i];vans.push(v);if(c.slot!==v){c.slot=v;c.x=v.x;c.z=v.z;c.a=-Math.PI/2}c.off=D0(v)>260;if(A.vj){A.vj[i].position.set(v.x,2.5,v.z)}})}
 /* ---- lanes: cars follow the right-hand side of the road graph ---- */
 const laneSeg=(a,b)=>{const l=Math.hypot(b.x-a.x,b.z-a.z),x=(b.x-a.x)/l,z=(b.z-a.z)/l,o=a.city&&b.city?2.5:1.9,i=7;return{x,z,s:[a.x+x*i-z*o,a.z+z*i+x*o],e:[b.x-x*i-z*o,b.z-z*i+x*o]}};
 function startLane(c,n){c.from=n;c.to=pick(n.e).n;const s=laneSeg(n,c.to);c.x=s.s[0];c.z=s.s[1];c.a=Math.atan2(s.x,s.z);c.pts=[s.e];c.seg=s}
@@ -710,7 +710,7 @@ function copCar(c,dt){if(c.off){if((W.stars>=3||NI>.55)&&!veh.some(o=>o.cop&&!o.
 const clean=p=>{p.corrupt=false;p.tell=-1;p.fl=0;p.watch=0;p.swat=W.stars>=5};
 /* ---- you, driving ---- */
 function carRig(){const c=D.car;m0.makeRotationY(c.a).setPosition(c.x,0,c.z).multiply(D.loc).decompose(rig.position,rig.quaternion,v1);rig.updateMatrixWorld(true)}
-function enterCar(c){D.car=c;D.v=0;c.v=0;D.n=1;D.out=0;inp.lock=1;if(c.slot){gone.set(c.slot,clock+400);c.slot=null}D.st=0;c.st='player';c.pts=null;W.owned=!!c.own;c.stolen=!c.own;tab.visible=false;
+function enterCar(c){D.car=c;D.v=0;c.v=0;D.n=1;D.out=0;inp.r0=inp.l0=1;inp.gp=1;if(c.slot){gone.set(c.slot,clock+400);c.slot=null}D.st=0;c.st='player';c.pts=null;W.owned=!!c.own;c.stolen=!c.own;tab.visible=false;
  if(!xr){yaw=0;pitch=-.06;camera.rotation.set(pitch,yaw,0);camera.position.set(0,1.65,0);rig.rotation.set(0,c.a+Math.PI,0);rig.updateMatrixWorld(true)}
  camera.updateMatrixWorld(true);camera.getWorldDirection(look);const hy=Math.atan2(look.x,look.z);rig.rotation.set(0,rig.rotation.y+c.a-hy,0);rig.updateMatrixWorld(true);head.setFromMatrixPosition(camera.matrixWorld);
  sitDown();showCabin(c);snd.lid();tone(70,.6,'sawtooth',.2,0,110);if(S.stolen+S.pords<6)toast(xr?'Right trigger: gas. Left trigger: brake. A: get out. Right stick up: higher seat':TOUCH?'Drag up for gas, down to brake. Use / exit stops the car':'W gas, S or Space brake, F stops and gets out',5)}
@@ -1305,7 +1305,9 @@ function vrInput(dt){inp.x=inp.y=inp.gas=0;inp.run=inp.press=inp.down=inp.scam=i
   const q=Math.max(0,Math.abs(tx)-.12)/.88,want=-Math.sign(tx)*q*(.45+.55*q)*2.5;turnV+=(want-turnV)*(1-Math.exp(-dt*(want?9:14)));if(Math.abs(turnV)>.004)turn(turnV*dt);else turnV=0}}else turnV=0;if(edge('b',b(r,5)))toggleTab();inp.down=b(r,0);inp.press=edge('t',inp.down);inp.act=edge('a',b(r,4));inp.scam=edge('g',b(r,1));inp.nitro=b(r,1);
   v0.setFromMatrixPosition(Rr.grip.matrixWorld);v1.copy(head).addScaledVector(look,.09);v1.y-=.07;nearFace=v0.distanceTo(v1)<.21&&S.stock>0&&!D.car}
  if(D.car){const ty=r?.axes[3]||0;if(Math.abs(ty)>.5&&!tab.visible)moveSeat(-ty*dt*.35);if(b(r,3)&&!inp.sat)sitDown();inp.sat=b(r,3);// a trigger that rests a little pressed must not drive the car, and after stealing you have to let go of it first
-  const z=v=>Math.max(0,v-.18)/.82,G=z(val(r,0)),B=z(val(l,0));if(inp.lock&&G<.05&&B<.05)inp.lock=0;inp.gas=inp.lock?0:B>.05?-B:G>.05?G:Math.abs(inp.y)>.4?-inp.y:0;if(inp.y>.6&&B<.05)inp.gas=-inp.y;inp.brake=b(l,1);if(Math.abs(inp.x)<.12)inp.x=0;if(tab.visible)inp.gas=0}else inp.brake=false
+  // so each trigger counts from wherever your finger rests (r0, l0), and a light touch on one never blocks the other
+  const gv=val(r,0),bv=val(l,0);inp.r0=Math.min(inp.r0??1,gv);inp.l0=Math.min(inp.l0??1,bv);const z=(v,o)=>clamp((v-o-.2)/Math.max(.2,.75-o),0,1),G=z(gv,inp.r0),B=z(bv,inp.l0),Y=Math.abs(inp.y)>.4?-inp.y:0;inp.gas=B>.5||B>.15&&!G&&!Y?-B:G>0?G:Y;
+  if(!b(l,1))inp.gp=0;inp.brake=b(l,1)&&!inp.gp&&!(inp.gas>0);if(Math.abs(inp.x)<.12)inp.x=0;if(tab.visible)inp.gas=0}else inp.brake=false
  const c=Rr||L;if(c){inp.o.setFromMatrixPosition(c.matrixWorld);inp.d.set(0,0,-1).transformDirection(c.matrixWorld)}}
 function turn(a){head.setFromMatrixPosition(camera.matrixWorld);const dx=rig.position.x-head.x,dz=rig.position.z-head.z,c=Math.cos(a),s=Math.sin(a);rig.position.x=head.x+dx*c+dz*s;rig.position.z=head.z-dx*s+dz*c;rig.rotation.y+=a;rig.updateMatrixWorld(true)}
 
